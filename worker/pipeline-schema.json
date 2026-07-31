@@ -1,0 +1,15 @@
+{
+  "fields": [
+    { "name": "event_id", "type": "string", "required": true },
+    { "name": "event_type", "type": "string", "required": true },
+    { "name": "image_key", "type": "string", "required": true },
+    { "name": "public_url", "type": "string", "required": true },
+    { "name": "content_type", "type": "string", "required": true },
+    { "name": "checksum", "type": "string", "required": true },
+    { "name": "size", "type": "int64", "required": true },
+    { "name": "uploaded_at", "type": "string", "required": true },
+    { "name": "workflow_id", "type": "string", "required": true },
+    { "name": "duplicate", "type": "bool", "required": true },
+    { "name": "attempt", "type": "int32", "required": true }
+  ]
+}

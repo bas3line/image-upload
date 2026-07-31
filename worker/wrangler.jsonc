@@ -1,0 +1,102 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "image-uploader-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-31",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "image-upload.yshubham.com",
+      "custom_domain": true
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "IMAGES_BUCKET",
+      "bucket_name": "yshubham-images"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "IMAGE_CATALOG",
+      "database_name": "image-uploader-catalog",
+      "database_id": "b334ea3d-f18a-423d-ae0e-6fe4d60903ca",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "IMAGE_DEDUP",
+        "class_name": "ImageDeduplicator"
+      }
+    ]
+  },
+  "exports": {
+    "ImageDeduplicator": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  },
+  "workflows": [
+    {
+      "name": "image-uploader-catalog",
+      "binding": "IMAGE_WORKFLOW",
+      "class_name": "ImageCatalogWorkflow"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "IMAGE_EVENTS_QUEUE",
+        "queue": "image-uploader-events"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "image-uploader-events",
+        "max_batch_size": 25,
+        "max_batch_timeout": 5,
+        "max_retries": 5,
+        "dead_letter_queue": "image-uploader-events-dlq",
+        "max_concurrency": 5,
+        "retry_delay": 30
+      }
+    ]
+  },
+  "pipelines": [
+    {
+      "binding": "IMAGE_EVENTS_STREAM",
+      "stream": "0de6d3a668ee4cd887502aa0b569ff05"
+    }
+  ],
+  "analytics_engine_datasets": [
+    {
+      "binding": "IMAGE_ANALYTICS",
+      "dataset": "image_uploader_operations"
+    }
+  ],
+  "secrets_store_secrets": [
+    {
+      "binding": "UPLOAD_TOKEN",
+      "store_id": "d03e38888b3541fa96bf550d9f40b129",
+      "secret_name": "upload-token"
+    }
+  ],
+  "vars": {
+    "PUBLIC_BASE_URL": "https://images.yshubham.com"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}
