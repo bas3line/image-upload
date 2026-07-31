@@ -101,6 +101,12 @@ Build and reinstall the macOS app:
 ./scripts/install-app.sh
 ```
 
+Validate drag-provider decoding and media type detection without accessing Keychain:
+
+```sh
+./scripts/test-media-inputs.sh
+```
+
 Synchronize the existing Keychain credential with Secrets Store:
 
 ```sh

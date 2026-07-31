@@ -112,8 +112,7 @@ enum UploadService {
             throw UploadError.invalidFile("\(fileURL.lastPathComponent) exceeds the 5 GiB limit.")
         }
 
-        let fileExtension = fileURL.pathExtension.lowercased()
-        guard let mimeType = mimeTypes[fileExtension] else {
+        guard let mimeType = resolvedMimeType(for: fileURL) else {
             throw UploadError.invalidFile("\(fileURL.lastPathComponent) is not a supported image or video type.")
         }
 
@@ -148,11 +147,11 @@ enum UploadService {
     }
 
     static func isSupportedMedia(_ url: URL) -> Bool {
-        mimeTypes[url.pathExtension.lowercased()] != nil
+        resolvedMimeType(for: url) != nil
     }
 
     static func isVideo(_ url: URL) -> Bool {
-        mimeTypes[url.pathExtension.lowercased()]?.hasPrefix("video/") == true
+        resolvedMimeType(for: url)?.hasPrefix("video/") == true
     }
 
     private static func singleUpload(
@@ -171,7 +170,12 @@ enum UploadService {
         request.setValue(checksum, forHTTPHeaderField: "X-Content-SHA256")
         request.timeoutInterval = 300
 
-        let (data, response) = try await URLSession.shared.upload(for: request, fromFile: fileURL)
+        let delegate = ProgressDelegate(totalBytes: fileSize, progress: progress)
+        let (data, response) = try await URLSession.shared.upload(
+            for: request,
+            fromFile: fileURL,
+            delegate: delegate
+        )
         let result = try decodeUpload(data: data, response: response)
         try validate(result: result, checksum: checksum)
         progress?(fileSize, fileSize)
@@ -353,6 +357,19 @@ enum UploadService {
         }
     }
 
+    static func resolvedMimeType(for fileURL: URL) -> String? {
+        if let mimeType = mimeTypes[fileURL.pathExtension.lowercased()] {
+            return mimeType
+        }
+        guard let contentType = try? fileURL.resourceValues(forKeys: [.contentTypeKey]).contentType,
+              let mimeType = contentType.preferredMIMEType,
+              mimeTypes.values.contains(mimeType)
+        else {
+            return nil
+        }
+        return mimeType
+    }
+
     private static func sha256(fileURL: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
@@ -393,6 +410,29 @@ enum UploadService {
         let snapshotURL = directory.appendingPathComponent(filename)
         try fileManager.copyItem(at: fileURL, to: snapshotURL)
         return snapshotURL
+    }
+
+    private final class ProgressDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        private let totalBytes: Int
+        private let progress: ProgressHandler?
+
+        init(totalBytes: Int, progress: ProgressHandler?) {
+            self.totalBytes = totalBytes
+            self.progress = progress
+        }
+
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            didSendBodyData bytesSent: Int64,
+            totalBytesSent: Int64,
+            totalBytesExpectedToSend: Int64
+        ) {
+            let expected = totalBytesExpectedToSend > 0
+                ? min(Int(totalBytesExpectedToSend), totalBytes)
+                : totalBytes
+            progress?(min(Int(totalBytesSent), expected), expected)
+        }
     }
 }
 

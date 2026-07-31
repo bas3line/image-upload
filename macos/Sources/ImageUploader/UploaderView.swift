@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct UploaderView: View {
     @ObservedObject var model: UploadModel
@@ -73,12 +74,11 @@ struct UploaderView: View {
                     style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])
                 )
         )
-        .dropDestination(for: URL.self) { urls, _ in
-            model.upload(urls)
-            return true
-        } isTargeted: { targeted in
-            isDropTargeted = targeted
-        }
+        .onDrop(
+            of: [UTType.fileURL.identifier],
+            isTargeted: $isDropTargeted,
+            perform: loadDroppedFiles
+        )
     }
 
     private var status: some View {
@@ -90,6 +90,30 @@ struct UploaderView: View {
                 .foregroundStyle(model.statusIsError ? Color.primary : .secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func loadDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else { return false }
+
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+        for provider in fileProviders {
+            group.enter()
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                if let url = DroppedFileLoader.decode(item) {
+                    lock.lock()
+                    urls.append(url)
+                    lock.unlock()
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) {
+            model.upload(urls)
+        }
+        return true
     }
 
     private var actions: some View {

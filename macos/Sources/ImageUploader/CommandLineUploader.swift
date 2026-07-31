@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 
@@ -16,6 +17,9 @@ enum CommandLineUploader {
             let workerDirectory = arguments.dropFirst().first
             runSecretRotation(workerDirectory: workerDirectory)
             return
+        }
+        if arguments.first == "--self-test-media-inputs" {
+            runMediaInputSelfTest()
         }
         guard arguments.first == "--upload" else { return }
 
@@ -40,6 +44,33 @@ enum CommandLineUploader {
             }
             exit(failed ? EXIT_FAILURE : EXIT_SUCCESS)
         }
+    }
+
+    private static func runMediaInputSelfTest() -> Never {
+        let screenshot = URL(fileURLWithPath: "/tmp/Screenshot 2026-07-31 at 8.10.43 AM.PNG")
+        let video = URL(fileURLWithPath: "/tmp/demo.mp4")
+        let decoded = DroppedFileLoader.decode(screenshot.dataRepresentation as NSData)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("ImageUploaderSelfTest"))
+        pasteboard.clearContents()
+        pasteboard.setData(Data([0x89, 0x50, 0x4e, 0x47]), forType: .png)
+        let clipboardInput = try? ClipboardMediaLoader.load(from: pasteboard)
+        defer {
+            for url in clipboardInput?.temporaryURLs ?? [] {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        let passed =
+            UploadService.resolvedMimeType(for: screenshot) == "image/png" &&
+            UploadService.isSupportedMedia(screenshot) &&
+            UploadService.isVideo(video) &&
+            decoded == screenshot &&
+            clipboardInput?.urls.first?.pathExtension == "png" &&
+            clipboardInput?.temporaryURLs.count == 1
+        write(
+            passed ? "Media input checks passed.\n" : "Media input checks failed.\n",
+            to: passed ? .standardOutput : .standardError
+        )
+        exit(passed ? EXIT_SUCCESS : EXIT_FAILURE)
     }
 
     private static func runSecretSync(workerDirectory: String?) {

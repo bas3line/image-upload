@@ -20,6 +20,7 @@ final class UploadModel: ObservableObject {
     @Published private(set) var statusMessage = "Drop an image or video, or choose one below."
     @Published private(set) var statusIsError = false
 
+    private var activeTransferID: UUID?
     private let recentUploadsKey = "recentUploads"
 
     init() {
@@ -40,20 +41,9 @@ final class UploadModel: ObservableObject {
     }
 
     func uploadClipboard() {
-        let pasteboard = NSPasteboard.general
-        if let objects = pasteboard.readObjects(forClasses: [NSURL.self], options: [
-            .urlReadingFileURLsOnly: true,
-        ]) as? [URL] {
-            let media = objects.filter(UploadService.isSupportedMedia)
-            if !media.isEmpty {
-                upload(media)
-                return
-            }
-        }
-
         do {
-            let temporaryImage = try writeClipboardImage(pasteboard)
-            upload([temporaryImage], removeAfterUpload: [temporaryImage])
+            let input = try ClipboardMediaLoader.load(from: .general)
+            upload(input.urls, removeAfterUpload: input.temporaryURLs)
         } catch {
             showError(error)
         }
@@ -112,6 +102,7 @@ final class UploadModel: ObservableObject {
             isUploading = true
             statusIsError = false
             defer {
+                activeTransferID = nil
                 isUploading = false
                 progressText = nil
                 for url in temporaryURLs {
@@ -124,19 +115,24 @@ final class UploadModel: ObservableObject {
             for url in supported {
                 progressText = "Uploading \(completed + 1) of \(supported.count): \(url.lastPathComponent)"
                 do {
+                    let transferID = UUID()
+                    activeTransferID = transferID
                     let itemNumber = completed + 1
                     let itemCount = supported.count
                     let filename = url.lastPathComponent
                     let result = try await UploadService.upload(fileURL: url) { [weak self] sent, total in
                         Task { @MainActor in
+                            guard self?.activeTransferID == transferID else { return }
                             let percentage = total > 0 ? Int((Double(sent) / Double(total)) * 100) : 0
                             self?.progressText = "Uploading \(itemNumber) of \(itemCount): \(filename) (\(percentage)%)"
                         }
                     }
+                    activeTransferID = nil
                     completed += 1
                     lastResult = result
                     addRecent(filename: url.lastPathComponent, result: result)
                 } catch {
+                    activeTransferID = nil
                     showError(error)
                     return
                 }
@@ -167,26 +163,6 @@ final class UploadModel: ObservableObject {
               let uploads = try? JSONDecoder().decode([RecentUpload].self, from: data)
         else { return }
         recentUploads = uploads
-    }
-
-    private func writeClipboardImage(_ pasteboard: NSPasteboard) throws -> URL {
-        let pngData: Data
-        if let data = pasteboard.data(forType: .png) {
-            pngData = data
-        } else if let tiffData = pasteboard.data(forType: .tiff),
-                  let representation = NSBitmapImageRep(data: tiffData),
-                  let data = representation.representation(using: .png, properties: [:]) {
-            pngData = data
-        } else {
-            throw UploadError.invalidFile("The clipboard does not contain an image.")
-        }
-
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ImageUploader", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("clipboard-\(UUID().uuidString).png")
-        try pngData.write(to: url, options: .atomic)
-        return url
     }
 
     private func showError(_ error: Error) {
