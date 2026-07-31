@@ -1,6 +1,6 @@
 import { handleRequest } from "./handler";
-import { consumeImageEvents } from "./event-consumer";
-import type { ImageEvent } from "./types";
+import { consumeMediaEvents } from "./event-consumer";
+import type { MediaEvent } from "./types";
 
 export { ImageDeduplicator } from "./deduplicator";
 export { ImageCatalogWorkflow } from "./workflow";
@@ -11,6 +11,6 @@ export default {
   },
 
   async queue(batch, env): Promise<void> {
-    await consumeImageEvents(batch, env);
+    await consumeMediaEvents(batch, env);
   },
-} satisfies ExportedHandler<Env, ImageEvent>;
+} satisfies ExportedHandler<Env, MediaEvent>;

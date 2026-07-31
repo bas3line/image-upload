@@ -17,7 +17,7 @@ final class UploadModel: ObservableObject {
     @Published private(set) var launchAtLogin = false
     @Published private(set) var progressText: String?
     @Published private(set) var recentUploads: [RecentUpload] = []
-    @Published private(set) var statusMessage = "Drop an image or choose one below."
+    @Published private(set) var statusMessage = "Drop an image or video, or choose one below."
     @Published private(set) var statusIsError = false
 
     private let recentUploadsKey = "recentUploads"
@@ -30,9 +30,9 @@ final class UploadModel: ObservableObject {
 
     func chooseImages() {
         let panel = NSOpenPanel()
-        panel.title = "Choose images to upload"
+        panel.title = "Choose images or videos to upload"
         panel.prompt = "Upload"
-        panel.allowedContentTypes = [.image]
+        panel.allowedContentTypes = [.image, .movie]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK else { return }
@@ -44,9 +44,9 @@ final class UploadModel: ObservableObject {
         if let objects = pasteboard.readObjects(forClasses: [NSURL.self], options: [
             .urlReadingFileURLsOnly: true,
         ]) as? [URL] {
-            let images = objects.filter(UploadService.isSupportedImage)
-            if !images.isEmpty {
-                upload(images)
+            let media = objects.filter(UploadService.isSupportedMedia)
+            if !media.isEmpty {
+                upload(media)
                 return
             }
         }
@@ -101,10 +101,10 @@ final class UploadModel: ObservableObject {
             return
         }
 
-        let supported = urls.filter(UploadService.isSupportedImage)
+        let supported = urls.filter(UploadService.isSupportedMedia)
         guard !supported.isEmpty else {
             statusIsError = true
-            statusMessage = "No supported image files were selected."
+            statusMessage = "No supported image or video files were selected."
             return
         }
 
@@ -124,7 +124,15 @@ final class UploadModel: ObservableObject {
             for url in supported {
                 progressText = "Uploading \(completed + 1) of \(supported.count): \(url.lastPathComponent)"
                 do {
-                    let result = try await UploadService.upload(fileURL: url)
+                    let itemNumber = completed + 1
+                    let itemCount = supported.count
+                    let filename = url.lastPathComponent
+                    let result = try await UploadService.upload(fileURL: url) { [weak self] sent, total in
+                        Task { @MainActor in
+                            let percentage = total > 0 ? Int((Double(sent) / Double(total)) * 100) : 0
+                            self?.progressText = "Uploading \(itemNumber) of \(itemCount): \(filename) (\(percentage)%)"
+                        }
+                    }
                     completed += 1
                     lastResult = result
                     addRecent(filename: url.lastPathComponent, result: result)
@@ -189,7 +197,7 @@ final class UploadModel: ObservableObject {
 
     private func sendNotification(count: Int, url: URL) {
         let content = UNMutableNotificationContent()
-        content.title = count == 1 ? "Image uploaded" : "\(count) images uploaded"
+        content.title = count == 1 ? "Media uploaded" : "\(count) media files uploaded"
         content.body = "The latest link is on your clipboard."
         content.sound = .default
         content.userInfo = ["url": url.absoluteString]

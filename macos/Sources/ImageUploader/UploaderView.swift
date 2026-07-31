@@ -36,7 +36,7 @@ struct UploaderView: View {
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Image Drop")
+                Text("Media Drop")
                     .font(.headline)
                 Text("images.yshubham.com")
                     .font(.caption)
@@ -55,9 +55,9 @@ struct UploaderView: View {
             Image(systemName: isDropTargeted ? "arrow.down.circle.fill" : "square.and.arrow.up")
                 .font(.system(size: 30, weight: .medium))
                 .foregroundStyle(isDropTargeted ? Color.accentColor : .secondary)
-            Text(isDropTargeted ? "Release to upload" : "Drop images here")
+            Text(isDropTargeted ? "Release to upload" : "Drop images or videos here")
                 .font(.system(.body, design: .rounded, weight: .semibold))
-            Text("PNG, JPEG, GIF, WebP, AVIF, HEIC, TIFF or BMP")
+            Text("Images plus MP4, MOV, M4V, WebM and MKV up to 5 GiB")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -95,7 +95,7 @@ struct UploaderView: View {
     private var actions: some View {
         HStack(spacing: 8) {
             Button(action: model.chooseImages) {
-                Label("Choose Images", systemImage: "folder")
+                Label("Choose Media", systemImage: "folder")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -117,7 +117,7 @@ struct UploaderView: View {
 
             ForEach(model.recentUploads.prefix(4)) { upload in
                 HStack(spacing: 8) {
-                    Image(systemName: "photo")
+                    Image(systemName: UploadService.isVideo(upload.url) ? "film" : "photo")
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(upload.filename)

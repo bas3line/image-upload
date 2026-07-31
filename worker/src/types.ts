@@ -1,17 +1,20 @@
-export interface ImageRecord {
+export type MediaKind = "image" | "video";
+
+export interface MediaRecord {
   checksum: string;
   contentType: string;
   etag: string;
   key: string;
+  mediaKind: MediaKind;
   size: number;
   uploadedAt: string;
   url: string;
   workflowId: string;
 }
 
-export interface ImageEvent {
+export interface MediaEvent {
   event_id: string;
-  event_type: "image.uploaded" | "image.duplicate";
+  event_type: "image.uploaded" | "image.duplicate" | "video.uploaded" | "video.duplicate";
   image_key: string;
   public_url: string;
   content_type: string;
@@ -23,4 +26,4 @@ export interface ImageEvent {
   attempt: number;
 }
 
-export interface CatalogWorkflowParams extends ImageRecord {}
+export interface CatalogWorkflowParams extends MediaRecord {}

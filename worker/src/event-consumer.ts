@@ -1,11 +1,11 @@
-import type { ImageEvent } from "./types";
+import type { MediaEvent } from "./types";
 
-export async function consumeImageEvents(
-  batch: MessageBatch<ImageEvent>,
+export async function consumeMediaEvents(
+  batch: MessageBatch<MediaEvent>,
   env: Pick<Env, "IMAGE_ANALYTICS" | "IMAGE_CATALOG" | "IMAGE_EVENTS_STREAM">,
 ): Promise<void> {
   for (const message of batch.messages) {
-    const event = message.body;
+    const event = { ...message.body, attempt: message.attempts };
     try {
       const delivered = await env.IMAGE_CATALOG.prepare(
         "SELECT event_id FROM event_deliveries WHERE event_id = ?",
